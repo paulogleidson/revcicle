@@ -139,18 +139,41 @@ class AutorOut(BaseModel):
     apelido: str
 
 
+NomeComunidade = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=40)]
+DescricaoComunidade = Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)]
+
+
+class ComunidadeIn(BaseModel):
+    nome: NomeComunidade
+    descricao: DescricaoComunidade | None = None
+
+
+class ComunidadeOut(BaseModel):
+    id: int
+    nome: str
+    descricao: str | None
+    dono: AutorOut
+    total_membros: int
+    sou_membro: bool
+    sou_dono: bool
+    criado_em: datetime
+
+
 class PostIn(BaseModel):
     texto: TextoPost
 
 
 class PostOut(BaseModel):
     id: int
+    comunidade_id: int
     autor: AutorOut
     texto: str
     criado_em: datetime
     total_comentarios: int
-    # True quando o post é do usuário logado (front mostra "apagar").
+    # True quando o post é do usuário logado.
     meu: bool
+    # Autor ou dono da comunidade (moderação) — front mostra "apagar".
+    pode_apagar: bool
 
 
 class ComentarioIn(BaseModel):
@@ -164,7 +187,11 @@ class ComentarioOut(BaseModel):
     texto: str
     criado_em: datetime
     meu: bool
+    pode_apagar: bool
 
 
 class PostDetalheOut(PostOut):
+    comunidade_nome: str
+    # Só membros comentam; o front esconde o formulário para quem não é.
+    sou_membro: bool
     comentarios: list[ComentarioOut]

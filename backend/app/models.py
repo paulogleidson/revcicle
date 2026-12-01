@@ -61,8 +61,8 @@ class SessaoRevisao(Base):
 
 
 # --- Comunidade v1 ---------------------------------------------------------
-# Participar é opcional: só quem cria um perfil (apelido) aparece para os
-# outros. O email nunca é exposto na comunidade.
+# Participar é opcional: só quem cria um perfil (apelido) cria/entra em
+# comunidades e aparece para os outros. O email nunca é exposto.
 
 
 class Perfil(Base):
@@ -75,16 +75,58 @@ class Perfil(Base):
     criado_em: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), nullable=False)
 
 
+class Comunidade(Base):
+    """Espaço criado por um usuário (estilo servidor do Discord).
+
+    Qualquer usuário lê; só membros postam/comentam; o dono modera.
+    """
+
+    __tablename__ = "comunidades"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    nome: Mapped[str] = mapped_column(String, unique=True, nullable=False)
+    descricao: Mapped[str | None] = mapped_column(String, nullable=True)
+    dono_id: Mapped[int] = mapped_column(
+        ForeignKey("usuarios.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    criado_em: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), nullable=False)
+
+    membros: Mapped[list["MembroComunidade"]] = relationship(
+        back_populates="comunidade", cascade="all, delete-orphan"
+    )
+    posts: Mapped[list["Post"]] = relationship(
+        back_populates="comunidade", cascade="all, delete-orphan"
+    )
+
+
+class MembroComunidade(Base):
+    __tablename__ = "membros_comunidade"
+
+    comunidade_id: Mapped[int] = mapped_column(
+        ForeignKey("comunidades.id", ondelete="CASCADE"), primary_key=True
+    )
+    usuario_id: Mapped[int] = mapped_column(
+        ForeignKey("usuarios.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    entrou_em: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), nullable=False)
+
+    comunidade: Mapped["Comunidade"] = relationship(back_populates="membros")
+
+
 class Post(Base):
     __tablename__ = "posts"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    comunidade_id: Mapped[int] = mapped_column(
+        ForeignKey("comunidades.id", ondelete="CASCADE"), nullable=False, index=True
+    )
     usuario_id: Mapped[int] = mapped_column(
         ForeignKey("usuarios.id", ondelete="CASCADE"), nullable=False, index=True
     )
     texto: Mapped[str] = mapped_column(String, nullable=False)
     criado_em: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), nullable=False)
 
+    comunidade: Mapped["Comunidade"] = relationship(back_populates="posts")
     comentarios: Mapped[list["Comentario"]] = relationship(
         back_populates="post", cascade="all, delete-orphan"
     )

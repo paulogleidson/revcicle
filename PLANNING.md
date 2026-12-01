@@ -107,7 +107,7 @@
 - [ ] Grade semanal (dia da semana → matéria)
 - [ ] Notificação via WhatsApp
 - [x] Gráficos de histórico por conteúdo (E02 + E03 — ver nota 2026-10-13)
-- [x] Comunidade v1 (E04 — ver notas 2026-10-28 e 2026-12-01)
+- [x] Comunidade v1 (E04 — ver notas 2026-10-28 e 2026-12-01, incluindo a mudança de escopo para comunidades)
 - [ ] Planos pagos (Stripe)
 
 ## Notas / decisões tomadas
@@ -631,3 +631,25 @@ desenvolvimento)
     próprio conteúdo e a equipe modera pelo painel do Supabase. Sem tela de
     moderação nesta versão.
   - Testado localmente contra um backend SQLite com dados de exemplo.
+- 2026-12-01 — **Mudança de escopo da Comunidade** (pedido do Paulo após
+  testar o feed geral em produção): em vez de um feed único para todos, os
+  usuários criam comunidades próprias (estilo servidores do Discord), que os
+  outros encontram pela busca e entram.
+  - Decisões: o feed geral **sai** (todo post pertence a uma comunidade; o
+    único post de teste em produção foi apagado na migração); **qualquer
+    usuário lê** os posts de qualquer comunidade, mas só **membros** postam e
+    comentam; o **dono modera** (apaga qualquer post/comentário da
+    comunidade e a própria comunidade) — isso cumpre a A10 de verdade. O
+    dono não pode sair, só apagar.
+  - Banco: `comunidades` (nome único sem diferenciar maiúsculas, descrição
+    opcional, dono) e `membros_comunidade` (PK composta); `posts` ganhou
+    `comunidade_id` (NOT NULL, cascade). RLS ligada nas novas.
+  - Rotas novas/alteradas em `/comunidade`: `GET/POST /comunidades`
+    (`busca`, `minhas`), `GET/DELETE /comunidades/{id}`, `POST/DELETE
+    /comunidades/{id}/membros`, `GET/POST /comunidades/{id}/posts`. Saíram
+    `GET/POST /comunidade/posts` (feed geral). Posts e comentários agora
+    trazem `pode_apagar` (autor ou dono).
+  - Busca por nome em Python com a mesma normalização das disciplinas
+    (`normalizar_texto`, ex-`normalizar_materia`): "portugues" acha
+    "Português para Concursos". Sem busca, lista as 30 mais populares.
+  - 38 testes da comunidade (87 no total).

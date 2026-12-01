@@ -18,6 +18,10 @@ function mensagemDeErroApelido(e) {
   return e.message
 }
 
+function plural(n, um, varios) {
+  return `${n} ${n === 1 ? um : varios}`
+}
+
 function AreaDeTexto({ value, onChange, max, placeholder, linhas = 3 }) {
   return (
     <div>
@@ -64,14 +68,14 @@ function BotaoTexto({ children, perigo = false, ...rest }) {
   )
 }
 
-function Voltar({ onClick }) {
+function Voltar({ onClick, children }) {
   return (
     <button
       type="button"
       onClick={onClick}
       className="text-sm text-app-muted hover:text-app-fg"
     >
-      ‹ Voltar ao feed
+      ‹ {children}
     </button>
   )
 }
@@ -111,7 +115,7 @@ function FormApelido({ atual, onSalvo, onCancelar }) {
       />
       <div className="flex gap-2">
         <Button type="submit" disabled={salvando}>
-          {salvando ? 'Salvando…' : atual ? 'Salvar apelido' : 'Entrar na comunidade'}
+          {salvando ? 'Salvando…' : 'Salvar apelido'}
         </Button>
         {onCancelar && (
           <Button type="button" variante="secundario" onClick={onCancelar}>
@@ -123,9 +127,195 @@ function FormApelido({ atual, onSalvo, onCancelar }) {
   )
 }
 
-// --- Feed -------------------------------------------------------------------
+// --- Lista de comunidades ---------------------------------------------------
 
-function NovoPost({ onPublicado }) {
+function CardComunidade({ comunidade, onAbrir }) {
+  return (
+    <Card padding={false} className="overflow-hidden">
+      <button
+        type="button"
+        onClick={() => onAbrir(comunidade.id)}
+        className="w-full text-left px-4 py-3 sm:px-5 sm:py-4 hover:bg-app-raised transition"
+      >
+        <div className="flex items-baseline justify-between gap-3">
+          <span className="font-medium text-app-fg truncate">{comunidade.nome}</span>
+          <span className="text-xs text-app-muted shrink-0">
+            {comunidade.sou_dono ? 'você é dono' : comunidade.sou_membro ? 'membro' : ''}
+          </span>
+        </div>
+        {comunidade.descricao && (
+          <p className="text-sm text-app-muted mt-0.5 line-clamp-2">{comunidade.descricao}</p>
+        )}
+        <p className="text-xs text-app-muted mt-1">
+          {plural(comunidade.total_membros, 'membro', 'membros')} · criada por{' '}
+          {comunidade.dono.apelido}
+        </p>
+      </button>
+    </Card>
+  )
+}
+
+function ListaComunidades({ comunidades, vazio, onAbrir }) {
+  if (comunidades === null) return <p className="text-app-muted">Carregando…</p>
+  if (comunidades.length === 0) return <p className="text-sm text-app-muted">{vazio}</p>
+  return (
+    <ul className="space-y-2">
+      {comunidades.map((c) => (
+        <li key={c.id}>
+          <CardComunidade comunidade={c} onAbrir={onAbrir} />
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function FormNovaComunidade({ onCriada, onCancelar }) {
+  const [nome, setNome] = useState('')
+  const [descricao, setDescricao] = useState('')
+  const [salvando, setSalvando] = useState(false)
+  const [erro, setErro] = useState(null)
+
+  async function criar(e) {
+    e.preventDefault()
+    setSalvando(true)
+    setErro(null)
+    try {
+      onCriada(await apiPost('/comunidade/comunidades', { nome, descricao }))
+    } catch (e) {
+      if (e.status === 409) setErro('Já existe uma comunidade com esse nome.')
+      else if (e.status === 422) setErro('O nome precisa ter de 3 a 40 caracteres.')
+      else setErro(e.message)
+    } finally {
+      setSalvando(false)
+    }
+  }
+
+  return (
+    <Card>
+      <form onSubmit={criar} className="space-y-3">
+        <h2 className="text-base font-medium text-app-fg">Nova comunidade</h2>
+        <Input
+          type="text"
+          placeholder="Nome (ex.: Português para Concursos)"
+          value={nome}
+          onChange={(e) => setNome(e.target.value)}
+          minLength={3}
+          maxLength={40}
+          required
+          error={erro}
+        />
+        <Input
+          type="text"
+          placeholder="Descrição (opcional)"
+          value={descricao}
+          onChange={(e) => setDescricao(e.target.value)}
+          maxLength={200}
+          hint="Você será o dono: pode apagar posts e comentários que não combinem com a comunidade."
+        />
+        <div className="flex gap-2">
+          <Button type="submit" disabled={salvando}>
+            {salvando ? 'Criando…' : 'Criar comunidade'}
+          </Button>
+          <Button type="button" variante="secundario" onClick={onCancelar}>
+            Cancelar
+          </Button>
+        </div>
+      </form>
+    </Card>
+  )
+}
+
+function Inicio({ perfil, onAbrirComunidade }) {
+  const [minhas, setMinhas] = useState(null)
+  const [busca, setBusca] = useState('')
+  const [resultados, setResultados] = useState(null)
+  const [criando, setCriando] = useState(false)
+  const [erro, setErro] = useState(null)
+
+  useEffect(() => {
+    if (!perfil) return
+    apiGet('/comunidade/comunidades?minhas=true')
+      .then(setMinhas)
+      .catch((e) => setErro(e.message))
+  }, [perfil])
+
+  // Busca com pequeno atraso para não disparar uma requisição por tecla.
+  useEffect(() => {
+    let cancelado = false
+    const t = setTimeout(() => {
+      const params = new URLSearchParams()
+      if (busca.trim()) params.set('busca', busca.trim())
+      apiGet(`/comunidade/comunidades?${params}`)
+        .then((dados) => {
+          if (!cancelado) setResultados(dados)
+        })
+        .catch((e) => {
+          if (!cancelado) setErro(e.message)
+        })
+    }, 300)
+    return () => {
+      cancelado = true
+      clearTimeout(t)
+    }
+  }, [busca])
+
+  return (
+    <div className="space-y-6">
+      {erro && <p className="text-sm text-status-atrasado-fg">Erro ao carregar: {erro}</p>}
+
+      {perfil && (
+        <section className="space-y-2">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-base font-medium text-app-fg">Minhas comunidades</h2>
+            {!criando && (
+              <Button variante="secundario" onClick={() => setCriando(true)}>
+                + Criar comunidade
+              </Button>
+            )}
+          </div>
+          {criando && (
+            <FormNovaComunidade
+              onCriada={(c) => onAbrirComunidade(c.id)}
+              onCancelar={() => setCriando(false)}
+            />
+          )}
+          <ListaComunidades
+            comunidades={minhas}
+            vazio="Você ainda não participa de nenhuma comunidade. Procure uma abaixo ou crie a sua."
+            onAbrir={onAbrirComunidade}
+          />
+        </section>
+      )}
+
+      <section className="space-y-2">
+        <h2 className="text-base font-medium text-app-fg">Encontrar comunidades</h2>
+        <Input
+          type="search"
+          placeholder="Pesquise pelo nome da comunidade"
+          value={busca}
+          onChange={(e) => setBusca(e.target.value)}
+          aria-label="Pesquisar comunidades"
+        />
+        {!busca.trim() && resultados !== null && resultados.length > 0 && (
+          <p className="text-xs text-app-muted">Mais populares</p>
+        )}
+        <ListaComunidades
+          comunidades={resultados}
+          vazio={
+            busca.trim()
+              ? `Nenhuma comunidade com "${busca.trim()}" no nome.`
+              : 'Ainda não existe nenhuma comunidade. Que tal criar a primeira?'
+          }
+          onAbrir={onAbrirComunidade}
+        />
+      </section>
+    </div>
+  )
+}
+
+// --- Comunidade (feed) ------------------------------------------------------
+
+function NovoPost({ comunidadeId, onPublicado }) {
   const [texto, setTexto] = useState('')
   const [publicando, setPublicando] = useState(false)
   const [erro, setErro] = useState(null)
@@ -135,7 +325,7 @@ function NovoPost({ onPublicado }) {
     setPublicando(true)
     setErro(null)
     try {
-      onPublicado(await apiPost('/comunidade/posts', { texto }))
+      onPublicado(await apiPost(`/comunidade/comunidades/${comunidadeId}/posts`, { texto }))
       setTexto('')
     } catch (e) {
       setErro(e.message)
@@ -177,9 +367,9 @@ function CardPost({ post, onAbrirPost, onAbrirUsuario, onApagar }) {
       </p>
       <div className="flex items-center gap-4 pt-1">
         <BotaoTexto onClick={() => onAbrirPost(post.id)}>
-          {n === 0 ? 'Comentar' : n === 1 ? '1 comentário' : `${n} comentários`}
+          {n === 0 ? 'Ver post' : plural(n, 'comentário', 'comentários')}
         </BotaoTexto>
-        {post.meu && (
+        {post.pode_apagar && (
           <BotaoTexto perigo onClick={() => onApagar(post)}>
             Apagar
           </BotaoTexto>
@@ -189,35 +379,38 @@ function CardPost({ post, onAbrirPost, onAbrirUsuario, onApagar }) {
   )
 }
 
-function Feed({ perfil, onAbrirPost, onAbrirUsuario }) {
+function ComunidadeView({ id, perfil, onVoltar, onAbrirPost, onAbrirUsuario }) {
+  const [comunidade, setComunidade] = useState(null)
   const [posts, setPosts] = useState(null)
   const [temMais, setTemMais] = useState(false)
   const [carregandoMais, setCarregandoMais] = useState(false)
+  const [alterandoMembro, setAlterandoMembro] = useState(false)
   const [erro, setErro] = useState(null)
+  // { tipo: 'post', post } | { tipo: 'comunidade' }
   const [alvo, setAlvo] = useState(null)
   const [apagando, setApagando] = useState(false)
 
-  async function carregar(antesDe) {
+  async function carregarPosts(antesDe) {
     const params = new URLSearchParams({ limite: LIMITE_FEED })
     if (antesDe) params.set('antes_de', antesDe)
-    const pagina = await apiGet(`/comunidade/posts?${params}`)
+    const pagina = await apiGet(`/comunidade/comunidades/${id}/posts?${params}`)
     setTemMais(pagina.length === LIMITE_FEED)
     return pagina
   }
 
   useEffect(() => {
-    carregar()
-      .then(setPosts)
-      .catch((e) => {
-        setErro(e.message)
-        setPosts([])
+    Promise.all([apiGet(`/comunidade/comunidades/${id}`), carregarPosts()])
+      .then(([c, p]) => {
+        setComunidade(c)
+        setPosts(p)
       })
-  }, [])
+      .catch((e) => setErro(e.status === 404 ? 'Essa comunidade não existe mais.' : e.message))
+  }, [id])
 
   async function carregarMais() {
     setCarregandoMais(true)
     try {
-      const pagina = await carregar(posts[posts.length - 1].id)
+      const pagina = await carregarPosts(posts[posts.length - 1].id)
       setPosts((atuais) => [...atuais, ...pagina])
     } catch (e) {
       setErro(e.message)
@@ -226,12 +419,30 @@ function Feed({ perfil, onAbrirPost, onAbrirUsuario }) {
     }
   }
 
+  async function alternarMembro() {
+    setAlterandoMembro(true)
+    setErro(null)
+    try {
+      const url = `/comunidade/comunidades/${id}/membros`
+      setComunidade(comunidade.sou_membro ? await apiDelete(url) : await apiPost(url, {}))
+    } catch (e) {
+      setErro(e.message)
+    } finally {
+      setAlterandoMembro(false)
+    }
+  }
+
   async function confirmarApagar() {
     setApagando(true)
     setErro(null)
     try {
-      await apiDelete(`/comunidade/posts/${alvo.id}`)
-      setPosts((atuais) => atuais.filter((p) => p.id !== alvo.id))
+      if (alvo.tipo === 'comunidade') {
+        await apiDelete(`/comunidade/comunidades/${id}`)
+        onVoltar()
+        return
+      }
+      await apiDelete(`/comunidade/posts/${alvo.post.id}`)
+      setPosts((atuais) => atuais.filter((p) => p.id !== alvo.post.id))
       setAlvo(null)
     } catch (e) {
       setErro(`Falha ao apagar: ${e.message}`)
@@ -242,49 +453,96 @@ function Feed({ perfil, onAbrirPost, onAbrirUsuario }) {
 
   return (
     <div className="space-y-3">
-      {perfil && (
-        <NovoPost onPublicado={(post) => setPosts((atuais) => [post, ...(atuais ?? [])])} />
-      )}
+      <Voltar onClick={onVoltar}>Comunidades</Voltar>
 
       {erro && <p className="text-sm text-status-atrasado-fg">{erro}</p>}
-      {posts === null && <p className="text-app-muted">Carregando…</p>}
+      {!comunidade && !erro && <p className="text-app-muted">Carregando…</p>}
 
-      {posts !== null && posts.length === 0 && !erro && (
-        <Card className="p-6 sm:p-8 text-center">
-          <p className="text-app-fg font-medium">Nenhum post ainda</p>
-          <p className="text-sm text-app-muted mt-1">
-            {perfil ? 'Seja a primeira pessoa a postar.' : 'Escolha um apelido para começar a conversa.'}
-          </p>
-        </Card>
-      )}
+      {comunidade && (
+        <>
+          <Card className="space-y-3">
+            <div>
+              <h2 className="text-lg font-medium text-app-fg">{comunidade.nome}</h2>
+              {comunidade.descricao && (
+                <p className="text-sm text-app-muted mt-0.5">{comunidade.descricao}</p>
+              )}
+              <p className="text-xs text-app-muted mt-1">
+                {plural(comunidade.total_membros, 'membro', 'membros')} · dono:{' '}
+                <BotaoAutor autor={comunidade.dono} onAbrirUsuario={onAbrirUsuario} />
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              {comunidade.sou_dono ? (
+                <BotaoTexto perigo onClick={() => setAlvo({ tipo: 'comunidade' })}>
+                  Apagar comunidade
+                </BotaoTexto>
+              ) : comunidade.sou_membro ? (
+                <Button variante="secundario" onClick={alternarMembro} disabled={alterandoMembro}>
+                  {alterandoMembro ? '…' : 'Sair da comunidade'}
+                </Button>
+              ) : perfil ? (
+                <Button onClick={alternarMembro} disabled={alterandoMembro}>
+                  {alterandoMembro ? '…' : 'Entrar na comunidade'}
+                </Button>
+              ) : (
+                <p className="text-sm text-app-muted">
+                  Escolha um apelido em Comunidades para poder entrar.
+                </p>
+              )}
+            </div>
+          </Card>
 
-      {posts !== null && posts.length > 0 && (
-        <ul className="space-y-3">
-          {posts.map((p) => (
-            <li key={p.id}>
-              <CardPost
-                post={p}
-                onAbrirPost={onAbrirPost}
-                onAbrirUsuario={onAbrirUsuario}
-                onApagar={setAlvo}
-              />
-            </li>
-          ))}
-        </ul>
-      )}
+          {comunidade.sou_membro && (
+            <NovoPost
+              comunidadeId={id}
+              onPublicado={(post) => setPosts((atuais) => [post, ...atuais])}
+            />
+          )}
 
-      {temMais && (
-        <div className="text-center">
-          <Button variante="secundario" onClick={carregarMais} disabled={carregandoMais}>
-            {carregandoMais ? 'Carregando…' : 'Carregar mais'}
-          </Button>
-        </div>
+          {posts !== null && posts.length === 0 && (
+            <Card className="p-6 sm:p-8 text-center">
+              <p className="text-app-fg font-medium">Nenhum post ainda</p>
+              <p className="text-sm text-app-muted mt-1">
+                {comunidade.sou_membro
+                  ? 'Seja a primeira pessoa a postar.'
+                  : 'Entre na comunidade para começar a conversa.'}
+              </p>
+            </Card>
+          )}
+
+          {posts !== null && posts.length > 0 && (
+            <ul className="space-y-3">
+              {posts.map((p) => (
+                <li key={p.id}>
+                  <CardPost
+                    post={p}
+                    onAbrirPost={onAbrirPost}
+                    onAbrirUsuario={onAbrirUsuario}
+                    onApagar={(post) => setAlvo({ tipo: 'post', post })}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {temMais && (
+            <div className="text-center">
+              <Button variante="secundario" onClick={carregarMais} disabled={carregandoMais}>
+                {carregandoMais ? 'Carregando…' : 'Carregar mais'}
+              </Button>
+            </div>
+          )}
+        </>
       )}
 
       <ConfirmModal
         aberto={alvo !== null}
-        titulo="Apagar post?"
-        mensagem="O post e todos os comentários dele vão ser removidos. Essa ação não tem volta."
+        titulo={alvo?.tipo === 'comunidade' ? 'Apagar comunidade?' : 'Apagar post?'}
+        mensagem={
+          alvo?.tipo === 'comunidade'
+            ? 'Todos os posts, comentários e membros da comunidade vão ser removidos. Essa ação não tem volta.'
+            : 'O post e todos os comentários dele vão ser removidos. Essa ação não tem volta.'
+        }
         textoConfirmar="Apagar"
         destrutivo
         confirmando={apagando}
@@ -297,7 +555,7 @@ function Feed({ perfil, onAbrirPost, onAbrirUsuario }) {
 
 // --- Detalhe do post --------------------------------------------------------
 
-function DetalhePost({ id, perfil, onVoltar, onAbrirUsuario }) {
+function DetalhePost({ id, onVoltarComunidade, onAbrirUsuario }) {
   const [post, setPost] = useState(null)
   const [erro, setErro] = useState(null)
   const [texto, setTexto] = useState('')
@@ -337,7 +595,7 @@ function DetalhePost({ id, perfil, onVoltar, onAbrirUsuario }) {
     try {
       if (alvo.tipo === 'post') {
         await apiDelete(`/comunidade/posts/${id}`)
-        onVoltar()
+        onVoltarComunidade(post.comunidade_id)
         return
       }
       await apiDelete(`/comunidade/comentarios/${alvo.id}`)
@@ -356,7 +614,9 @@ function DetalhePost({ id, perfil, onVoltar, onAbrirUsuario }) {
 
   return (
     <div className="space-y-3">
-      <Voltar onClick={onVoltar} />
+      {post && (
+        <Voltar onClick={() => onVoltarComunidade(post.comunidade_id)}>{post.comunidade_nome}</Voltar>
+      )}
 
       {erro && <p className="text-sm text-status-atrasado-fg">{erro}</p>}
       {!post && !erro && <p className="text-app-muted">Carregando…</p>}
@@ -373,7 +633,7 @@ function DetalhePost({ id, perfil, onVoltar, onAbrirUsuario }) {
             <p className="text-app-fg leading-relaxed whitespace-pre-wrap break-words">
               {post.texto}
             </p>
-            {post.meu && (
+            {post.pode_apagar && (
               <div className="pt-1">
                 <BotaoTexto perigo onClick={() => setAlvo({ tipo: 'post' })}>
                   Apagar post
@@ -407,7 +667,7 @@ function DetalhePost({ id, perfil, onVoltar, onAbrirUsuario }) {
                     <p className="text-sm text-app-fg leading-relaxed whitespace-pre-wrap break-words">
                       {c.texto}
                     </p>
-                    {c.meu && (
+                    {c.pode_apagar && (
                       <BotaoTexto perigo onClick={() => setAlvo({ tipo: 'comentario', id: c.id })}>
                         Apagar
                       </BotaoTexto>
@@ -417,7 +677,7 @@ function DetalhePost({ id, perfil, onVoltar, onAbrirUsuario }) {
               ))}
             </ul>
 
-            {perfil ? (
+            {post.sou_membro ? (
               <form onSubmit={comentar} className="space-y-2 pt-1">
                 <AreaDeTexto
                   value={texto}
@@ -431,9 +691,7 @@ function DetalhePost({ id, perfil, onVoltar, onAbrirUsuario }) {
                 </Button>
               </form>
             ) : (
-              <p className="text-sm text-app-muted">
-                Escolha um apelido no feed para poder comentar.
-              </p>
+              <p className="text-sm text-app-muted">Entre na comunidade para comentar.</p>
             )}
           </section>
         </>
@@ -471,7 +729,7 @@ function PerfilPublico({ id, onVoltar }) {
 
   return (
     <div className="space-y-3">
-      <Voltar onClick={onVoltar} />
+      <Voltar onClick={onVoltar}>Voltar</Voltar>
       {erro && <p className="text-sm text-status-atrasado-fg">{erro}</p>}
       {!perfil && !erro && <p className="text-app-muted">Carregando…</p>}
 
@@ -485,7 +743,7 @@ function PerfilPublico({ id, onVoltar }) {
                 month: 'long',
                 year: 'numeric',
               })}{' '}
-              · {perfil.total_posts} {perfil.total_posts === 1 ? 'post' : 'posts'}
+              · {plural(perfil.total_posts, 'post', 'posts')}
             </p>
           </div>
           <div className="space-y-2">
@@ -516,12 +774,13 @@ function PerfilPublico({ id, onVoltar }) {
 // --- Página -----------------------------------------------------------------
 
 export default function ComunidadePage() {
-  // undefined = carregando; null = ainda não entrou na comunidade.
+  // undefined = carregando; null = ainda não escolheu apelido.
   const [perfil, setPerfil] = useState(undefined)
   const [erroPerfil, setErroPerfil] = useState(null)
   const [editandoApelido, setEditandoApelido] = useState(false)
-  // { tipo: 'feed' } | { tipo: 'post', id } | { tipo: 'usuario', id }
-  const [tela, setTela] = useState({ tipo: 'feed' })
+  // { tipo: 'inicio' } | { tipo: 'comunidade', id } | { tipo: 'post', id }
+  // | { tipo: 'usuario', id, anterior }
+  const [tela, setTela] = useState({ tipo: 'inicio' })
 
   useEffect(() => {
     apiGet('/comunidade/perfil')
@@ -532,17 +791,18 @@ export default function ComunidadePage() {
       })
   }, [])
 
+  const irInicio = () => setTela({ tipo: 'inicio' })
+  const abrirComunidade = (id) => setTela({ tipo: 'comunidade', id })
   const abrirPost = (id) => setTela({ tipo: 'post', id })
-  const abrirUsuario = (id) => setTela({ tipo: 'usuario', id })
-  const voltar = () => setTela({ tipo: 'feed' })
+  const abrirUsuario = (id) => setTela((atual) => ({ tipo: 'usuario', id, anterior: atual }))
 
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold text-app-fg">Comunidade</h1>
+          <h1 className="text-2xl font-semibold text-app-fg">Comunidades</h1>
           <p className="text-sm text-app-muted mt-1">
-            Troque dúvidas e dicas com quem também está estudando.
+            Crie a sua ou entre nas de quem estuda o mesmo que você.
           </p>
         </div>
         {perfil && !editandoApelido && (
@@ -561,7 +821,8 @@ export default function ComunidadePage() {
             <div>
               <h2 className="text-base font-medium text-app-fg">Escolha um apelido</h2>
               <p className="text-sm text-app-muted mt-0.5">
-                Para postar e comentar você precisa de um apelido. Dá para ler o feed sem ele.
+                Para criar, entrar e postar em comunidades você precisa de um apelido. Dá para
+                ler sem ele.
               </p>
             </div>
           )}
@@ -576,20 +837,29 @@ export default function ComunidadePage() {
         </Card>
       )}
 
-      {perfil !== undefined && tela.tipo === 'feed' && (
-        <Feed perfil={perfil} onAbrirPost={abrirPost} onAbrirUsuario={abrirUsuario} />
+      {perfil !== undefined && tela.tipo === 'inicio' && (
+        <Inicio perfil={perfil} onAbrirComunidade={abrirComunidade} />
+      )}
+      {tela.tipo === 'comunidade' && (
+        <ComunidadeView
+          key={tela.id}
+          id={tela.id}
+          perfil={perfil}
+          onVoltar={irInicio}
+          onAbrirPost={abrirPost}
+          onAbrirUsuario={abrirUsuario}
+        />
       )}
       {tela.tipo === 'post' && (
         <DetalhePost
           key={tela.id}
           id={tela.id}
-          perfil={perfil}
-          onVoltar={voltar}
+          onVoltarComunidade={abrirComunidade}
           onAbrirUsuario={abrirUsuario}
         />
       )}
       {tela.tipo === 'usuario' && (
-        <PerfilPublico key={tela.id} id={tela.id} onVoltar={voltar} />
+        <PerfilPublico key={tela.id} id={tela.id} onVoltar={() => setTela(tela.anterior)} />
       )}
     </div>
   )

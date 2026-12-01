@@ -55,15 +55,48 @@ CREATE TABLE IF NOT EXISTS perfis (
 CREATE UNIQUE INDEX IF NOT EXISTS idx_perfis_apelido_lower
     ON perfis (lower(apelido));
 
-CREATE TABLE IF NOT EXISTS posts (
+-- Comunidades criadas pelos usuários (estilo servidor do Discord): qualquer
+-- usuário lê, só membros postam/comentam, o dono modera.
+CREATE TABLE IF NOT EXISTS comunidades (
     id          SERIAL PRIMARY KEY,
-    usuario_id  INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+    nome        TEXT    NOT NULL UNIQUE,
+    descricao   TEXT,
+    dono_id     INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+    criado_em   TIMESTAMP NOT NULL DEFAULT now()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_comunidades_nome_lower
+    ON comunidades (lower(nome));
+CREATE INDEX IF NOT EXISTS idx_comunidades_dono_id
+    ON comunidades (dono_id);
+
+CREATE TABLE IF NOT EXISTS membros_comunidade (
+    comunidade_id  INTEGER NOT NULL REFERENCES comunidades(id) ON DELETE CASCADE,
+    usuario_id     INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+    entrou_em      TIMESTAMP NOT NULL DEFAULT now(),
+    PRIMARY KEY (comunidade_id, usuario_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_membros_comunidade_usuario_id
+    ON membros_comunidade (usuario_id);
+
+CREATE TABLE IF NOT EXISTS posts (
+    id             SERIAL PRIMARY KEY,
+    comunidade_id  INTEGER NOT NULL REFERENCES comunidades(id) ON DELETE CASCADE,
+    usuario_id     INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
     texto       TEXT    NOT NULL,
     criado_em   TIMESTAMP NOT NULL DEFAULT now()
 );
 
+-- Se `posts` já existia sem comunidade (feed geral, antes de 2026-12-01):
+--   DELETE FROM posts;  -- só havia posts de teste
+--   ALTER TABLE posts ADD COLUMN comunidade_id INTEGER NOT NULL
+--       REFERENCES comunidades(id) ON DELETE CASCADE;
+
 CREATE INDEX IF NOT EXISTS idx_posts_usuario_id
     ON posts (usuario_id);
+CREATE INDEX IF NOT EXISTS idx_posts_comunidade_id
+    ON posts (comunidade_id);
 
 CREATE TABLE IF NOT EXISTS comentarios (
     id          SERIAL PRIMARY KEY,
@@ -86,6 +119,8 @@ CREATE INDEX IF NOT EXISTS idx_comentarios_usuario_id
 ALTER TABLE usuarios         ENABLE ROW LEVEL SECURITY;
 ALTER TABLE conteudos        ENABLE ROW LEVEL SECURITY;
 ALTER TABLE sessoes_revisao  ENABLE ROW LEVEL SECURITY;
-ALTER TABLE perfis           ENABLE ROW LEVEL SECURITY;
+ALTER TABLE perfis             ENABLE ROW LEVEL SECURITY;
+ALTER TABLE comunidades        ENABLE ROW LEVEL SECURITY;
+ALTER TABLE membros_comunidade ENABLE ROW LEVEL SECURITY;
 ALTER TABLE posts            ENABLE ROW LEVEL SECURITY;
 ALTER TABLE comentarios      ENABLE ROW LEVEL SECURITY;

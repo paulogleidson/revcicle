@@ -5,6 +5,7 @@ import ConfirmModal from '../components/ConfirmModal'
 import Input from '../components/Input'
 import { apiDelete, apiGet, apiPost, apiPut } from '../lib/api'
 import { formatarQuando } from '../lib/dates'
+import { gravarRota, lerRota } from '../lib/rota'
 
 const LIMITE_FEED = 20
 const MAX_POST = 1000
@@ -771,6 +772,38 @@ function PerfilPublico({ id, onVoltar }) {
   )
 }
 
+// --- Rota (hash da URL) -------------------------------------------------------
+// #/comunidade              → início
+// #/comunidade/5            → comunidade 5
+// #/comunidade/post/12      → post 12
+// #/comunidade/usuario/3/…  → perfil 3; o resto é a tela de onde veio (Voltar)
+
+function telaParaRota(tela) {
+  if (tela.tipo === 'comunidade') return [tela.id]
+  if (tela.tipo === 'post') return ['post', tela.id]
+  if (tela.tipo === 'usuario') return ['usuario', tela.id, ...telaParaRota(tela.anterior)]
+  return []
+}
+
+function rotaParaTela(partes) {
+  const idValido = (texto) => {
+    const n = Number(texto)
+    return Number.isInteger(n) && n > 0 ? n : null
+  }
+  const [primeira, segunda, ...resto] = partes
+  if (primeira === 'post' && idValido(segunda)) return { tipo: 'post', id: idValido(segunda) }
+  if (primeira === 'usuario' && idValido(segunda)) {
+    return { tipo: 'usuario', id: idValido(segunda), anterior: rotaParaTela(resto) }
+  }
+  if (idValido(primeira)) return { tipo: 'comunidade', id: idValido(primeira) }
+  return { tipo: 'inicio' }
+}
+
+function telaInicial() {
+  const [aba, ...partes] = lerRota()
+  return aba === 'comunidade' ? rotaParaTela(partes) : { tipo: 'inicio' }
+}
+
 // --- Página -----------------------------------------------------------------
 
 export default function ComunidadePage() {
@@ -780,7 +813,11 @@ export default function ComunidadePage() {
   const [editandoApelido, setEditandoApelido] = useState(false)
   // { tipo: 'inicio' } | { tipo: 'comunidade', id } | { tipo: 'post', id }
   // | { tipo: 'usuario', id, anterior }
-  const [tela, setTela] = useState({ tipo: 'inicio' })
+  const [tela, setTela] = useState(telaInicial)
+
+  useEffect(() => {
+    gravarRota(['comunidade', ...telaParaRota(tela)])
+  }, [tela])
 
   useEffect(() => {
     apiGet('/comunidade/perfil')

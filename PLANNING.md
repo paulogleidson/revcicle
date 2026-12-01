@@ -659,3 +659,10 @@ desenvolvimento)
     04/12), custo R$ 0, risco #2 (spam) menor porque o dono modera. Resolve
     a pendência da reunião de 30/08 (comunidade aberta ou por convite →
     aberta; moderação → pelo dono). Falta o aceite da R.S. (A11).
+- 2026-12-01 — F5 não volta mais para o início: a tela atual fica no hash
+  da URL (`lib/rota.js`), ex. `#/conteudos`, `#/comunidade/5`,
+  `#/comunidade/post/12`, `#/registrar/conteudos/7`. Usa `replaceState`
+  (o botão voltar do navegador não muda) e só lê hashes que começam com
+  `#/`, para não confundir com o `#access_token` do link de redefinir senha.
+  Na tela de registrar, o F5 busca o conteúdo pelo id; se ele não existir
+  mais, volta para a aba de origem. Visão geral fica sem hash.

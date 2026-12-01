@@ -107,7 +107,7 @@
 - [ ] Grade semanal (dia da semana → matéria)
 - [ ] Notificação via WhatsApp
 - [x] Gráficos de histórico por conteúdo (E02 + E03 — ver nota 2026-10-13)
-- [ ] Comunidade v1 (E04) — backend pronto (A08, nota 2026-10-28); falta frontend e moderação
+- [x] Comunidade v1 (E04 — ver notas 2026-10-28 e 2026-12-01)
 - [ ] Planos pagos (Stripe)
 
 ## Notas / decisões tomadas
@@ -612,3 +612,22 @@ desenvolvimento)
     está vendo.
   - 23 testes novos em `tests/test_comunidade.py` (72 no total).
   - Fica para depois: frontend (A09) e moderação manual básica (A10).
+- 2026-12-01 — Frontend da Comunidade v1 (atividade A09 do cronograma de GP):
+  - Nova aba "Comunidade" (`pages/ComunidadePage.jsx`), 5ª aba do shell.
+    Navegação interna por estado (`feed` → `post` → `usuario`), sem router,
+    no mesmo padrão do resto do app.
+  - Sem perfil: card para escolher o apelido (409 e 422 do backend viram
+    mensagens legíveis); o feed continua visível só para leitura. Com perfil:
+    caixa de novo post (contador 0/1000), feed com "Carregar mais"
+    (`antes_de`), detalhe com comentários (0/500) e perfil público com as
+    disciplinas em comum. Apagar post/comentário só para o autor, com o
+    `ConfirmModal` existente.
+  - `lib/api.js`: `apiPut` e `status` no erro (para distinguir 404 de perfil
+    não criado). `lib/dates.js`: `formatarQuando` ("há 5 min", "ontem"…),
+    tratando o TIMESTAMP do Postgres como UTC.
+  - Ajuda: resposta sobre privacidade atualizada (na Comunidade aparecem só
+    apelido, posts/comentários e matérias em comum).
+  - Moderação (A10): fica no plano B do relatório de GP — o autor apaga o
+    próprio conteúdo e a equipe modera pelo painel do Supabase. Sem tela de
+    moderação nesta versão.
+  - Testado localmente contra um backend SQLite com dados de exemplo.

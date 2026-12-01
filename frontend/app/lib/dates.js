@@ -25,3 +25,17 @@ export function hojeIsoLocal() {
   const d = String(now.getDate()).padStart(2, '0')
   return `${y}-${m}-${d}`
 }
+
+// Data/hora vinda do backend (TIMESTAMP do Postgres em UTC, sem fuso no ISO)
+// → "agora", "há 5 min", "há 3 h", "ontem" ou "dd/mm/aaaa".
+export function formatarQuando(isoDataHora, agora = new Date()) {
+  const temFuso = /([zZ]|[+-]\d\d:?\d\d)$/.test(isoDataHora)
+  const data = new Date(temFuso ? isoDataHora : `${isoDataHora}Z`)
+  const minutos = Math.floor((agora - data) / 60000)
+  if (minutos < 1) return 'agora'
+  if (minutos < 60) return `há ${minutos} min`
+  const horas = Math.floor(minutos / 60)
+  if (horas < 24) return `há ${horas} h`
+  if (horas < 48) return 'ontem'
+  return data.toLocaleDateString('pt-BR')
+}

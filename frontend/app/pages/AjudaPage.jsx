@@ -62,7 +62,7 @@ export default function AjudaPage() {
             <Pergunta resposta='Sim, em "Meus Conteúdos", clicando no botão de apagar.'>
               Posso apagar um conteúdo?
             </Pergunta>
-            <Pergunta resposta="Sim — só você tem acesso ao que cadastra.">
+            <Pergunta resposta="Seus conteúdos e revisões, sim — só você vê. Na Comunidade, os outros veem apenas seu apelido, seus posts e comentários e as matérias que vocês têm em comum. Seu e-mail nunca aparece.">
               Meus dados são privados?
             </Pergunta>
           </div>

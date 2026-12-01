@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import Footer from './components/Footer'
 import Logo from './components/Logo'
 import AjudaPage from './pages/AjudaPage'
+import ComunidadePage from './pages/ComunidadePage'
 import ConteudosPage from './pages/ConteudosPage'
 import DashboardPage from './pages/DashboardPage'
 import DesempenhoPage from './pages/DesempenhoPage'
@@ -48,7 +49,7 @@ function TabButton({ ativo, children, onClick }) {
 
 function ShellHeader({ email, onSair, tela, setTela }) {
   return (
-    // Marca e usuário numa linha, abas na de baixo: com 4 abas + email não
+    // Marca e usuário numa linha, abas na de baixo: com 5 abas + email não
     // cabe tudo numa linha só dentro da coluna de 720px.
     <header className="space-y-4 sm:space-y-5 mb-6 sm:mb-8">
       <div className="flex items-center justify-between gap-4">
@@ -82,6 +83,12 @@ function ShellHeader({ email, onSair, tela, setTela }) {
           onClick={() => setTela('desempenho')}
         >
           Desempenho
+        </TabButton>
+        <TabButton
+          ativo={tela === 'comunidade'}
+          onClick={() => setTela('comunidade')}
+        >
+          Comunidade
         </TabButton>
         <TabButton
           ativo={tela === 'ajuda'}
@@ -198,6 +205,7 @@ export default function App() {
             />
           )}
           {tela === 'desempenho' && <DesempenhoPage />}
+          {tela === 'comunidade' && <ComunidadePage />}
           {tela === 'ajuda' && <AjudaPage />}
           {tela === 'registrar' && conteudoAlvo && (
             <RegistrarRevisaoPage

@@ -21,7 +21,10 @@ async function unwrap(response) {
     } catch {
       detalhe = await response.text()
     }
-    throw new Error(`${response.status}: ${detalhe || response.statusText}`)
+    const erro = new Error(`${response.status}: ${detalhe || response.statusText}`)
+    // Para quem precisa tratar um código específico (ex.: 404 = perfil não criado).
+    erro.status = response.status
+    throw erro
   }
   return response.status === 204 ? null : response.json()
 }
@@ -36,6 +39,18 @@ export async function apiGet(path) {
 export async function apiPost(path, body) {
   const r = await fetch(`${API_URL}${path}`, {
     method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(await authHeaders()),
+    },
+    body: JSON.stringify(body),
+  })
+  return unwrap(r)
+}
+
+export async function apiPut(path, body) {
+  const r = await fetch(`${API_URL}${path}`, {
+    method: 'PUT',
     headers: {
       'Content-Type': 'application/json',
       ...(await authHeaders()),

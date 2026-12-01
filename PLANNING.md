@@ -653,3 +653,9 @@ desenvolvimento)
     (`normalizar_texto`, ex-`normalizar_materia`): "portugues" acha
     "Português para Concursos". Sem busca, lista as 30 mais populares.
   - 38 testes da comunidade (87 no total).
+  - Registro para a disciplina de GP — **SM01**: solicitada e aprovada pelo
+    Paulo (PO) em 01/12; muda FP04, E04, EAP 1.4.1–1.4.3, PB02 e PB06 do
+    Relatório 2. Impacto: prazo nenhum (feita no mesmo dia, E04 continua em
+    04/12), custo R$ 0, risco #2 (spam) menor porque o dono modera. Resolve
+    a pendência da reunião de 30/08 (comunidade aberta ou por convite →
+    aberta; moderação → pelo dono). Falta o aceite da R.S. (A11).
